@@ -1,4 +1,4 @@
-import { App, MarkdownRenderChild, TFile, moment, normalizePath } from "obsidian";
+import { App, MarkdownRenderChild, Platform, TFile, moment, normalizePath } from "obsidian";
 import type CalendarPlusPlugin from "./main";
 
 const MONTH_LABELS = [
@@ -283,9 +283,17 @@ export class HeatmapRenderChild extends MarkdownRenderChild {
 
 		const now = new Date();
 		const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
-		const rangeStart = fixedYear
-			? new Date(fixedYear, 0, 1)
-			: new Date(today.getFullYear() - 1, today.getMonth(), today.getDate() + 1);
+		const isPhoneRolling = !fixedYear && Platform.isPhone;
+		let rangeStart: Date;
+		if (fixedYear) {
+			rangeStart = new Date(fixedYear, 0, 1);
+		} else {
+			const startMoment = isPhoneRolling
+				? moment(today).subtract(3, "months").add(1, "day")
+				: moment(today).subtract(1, "year").add(1, "day");
+			const rawStart = startMoment.toDate();
+			rangeStart = new Date(rawStart.getFullYear(), rawStart.getMonth(), rawStart.getDate());
+		}
 		const rangeEnd = fixedYear ? new Date(fixedYear, 11, 31) : today;
 
 		const startKey = toDateKey(rangeStart);
@@ -451,7 +459,9 @@ export class HeatmapRenderChild extends MarkdownRenderChild {
 		const footer = wrapper.createDiv({ cls: "calp-hm-footer" });
 		const summaryText = fixedYear
 			? `${fixedYear} 年共新建 ${totalCount} 篇笔记`
-			: `过去一年共新建 ${totalCount} 篇笔记`;
+			: isPhoneRolling
+				? `最近三个月共新建 ${totalCount} 篇笔记`
+				: `过去一年共新建 ${totalCount} 篇笔记`;
 		footer.createSpan({ cls: "calp-hm-summary", text: summaryText });
 
 		const legend = footer.createDiv({ cls: "calp-hm-legend" });
