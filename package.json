@@ -1,6 +1,6 @@
 {
 	"name": "obsidian-calendar-heatmap",
-	"version": "1.0.3",
+	"version": "1.0.4",
 	"description": "极简中文日历视图与 GitHub 风格笔记创建热力图（calendar+）。",
 	"main": "main.js",
 	"scripts": {
