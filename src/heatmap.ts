@@ -416,8 +416,8 @@ export class HeatmapRenderChild extends MarkdownRenderChild {
 			}
 		}
 
-		// Footer: total count on left, Less ... More legend on right
-		const footer = board.createDiv({ cls: "calp-hm-footer" });
+		// Footer fixed outside horizontal scroll so summary and legend always remain readable
+		const footer = wrapper.createDiv({ cls: "calp-hm-footer" });
 		const summaryText = fixedYear
 			? `${fixedYear} 年共新建 ${totalCount} 篇笔记`
 			: `过去一年共新建 ${totalCount} 篇笔记`;
