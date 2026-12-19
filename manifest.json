@@ -1,0 +1,10 @@
+{
+	"id": "obsidian-calendar-heatmap",
+	"name": "calendar+",
+	"version": "1.0.0",
+	"minAppVersion": "1.5.0",
+	"description": "极简中文日历视图与 GitHub 风格笔记创建热力图。",
+	"author": "Yingyue42",
+	"authorUrl": "https://github.com/Yingyue42",
+	"isDesktopOnly": false
+}
