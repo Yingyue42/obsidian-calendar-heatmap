@@ -353,6 +353,37 @@ export class HeatmapRenderChild extends MarkdownRenderChild {
 
 		const wrapper = root.createDiv({ cls: "calp-hm-wrap" });
 		const scroll = wrapper.createDiv({ cls: "calp-hm-scroll" });
+		scroll.addEventListener(
+			"wheel",
+			(event: WheelEvent) => {
+				if (scroll.scrollWidth <= scroll.clientWidth) {
+					return;
+				}
+				if (event.ctrlKey || event.metaKey || event.deltaY === 0) {
+					return;
+				}
+				if (Math.abs(event.deltaX) > Math.abs(event.deltaY)) {
+					return;
+				}
+				const delta =
+					event.deltaMode === 1
+						? event.deltaY * 16
+						: event.deltaMode === 2
+							? event.deltaY * scroll.clientWidth
+							: event.deltaY;
+				const atLeft = scroll.scrollLeft <= 0;
+				const atRight = scroll.scrollLeft + scroll.clientWidth >= scroll.scrollWidth - 1;
+				if ((delta < 0 && atLeft) || (delta > 0 && atRight)) {
+					return;
+				}
+				event.preventDefault();
+				scroll.scrollLeft = Math.max(
+					0,
+					Math.min(scroll.scrollWidth - scroll.clientWidth, scroll.scrollLeft + delta)
+				);
+			},
+			{ passive: false }
+		);
 		const board = scroll.createDiv({ cls: "calp-hm-board" });
 
 		// Top month label row
