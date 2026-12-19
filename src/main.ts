@@ -6,12 +6,14 @@ export interface CalendarPlusSettings {
 	weekStart: 0 | 1;
 	createdDateProperty: string;
 	excludedFolders: string;
+	phoneMonths: 3 | 6 | 12;
 }
 
 export const DEFAULT_SETTINGS: CalendarPlusSettings = {
 	weekStart: 1,
 	createdDateProperty: "created",
 	excludedFolders: "",
+	phoneMonths: 6,
 };
 
 export default class CalendarPlusPlugin extends Plugin {
@@ -117,6 +119,21 @@ class CalendarPlusSettingTab extends PluginSettingTab {
 			);
 
 		new Setting(containerEl).setName("热力图设置").setHeading();
+
+		new Setting(containerEl)
+			.setName("手机端默认展示范围")
+			.setDesc("手机端阅读留空的热力图代码块时默认展示的时间跨度（填写具体年份时不受此限制）。")
+			.addDropdown((dropdown) =>
+				dropdown
+					.addOption("3", "最近 3 个月")
+					.addOption("6", "最近 6 个月")
+					.addOption("12", "最近 1 年")
+					.setValue(String(this.plugin.settings.phoneMonths))
+					.onChange(async (value) => {
+						this.plugin.settings.phoneMonths = value === "3" ? 3 : value === "12" ? 12 : 6;
+						await this.plugin.saveSettings();
+					})
+			);
 
 		new Setting(containerEl)
 			.setName("创建时间属性名")

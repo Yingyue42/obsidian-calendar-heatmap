@@ -126,7 +126,7 @@ export class HeatmapRenderChild extends MarkdownRenderChild {
 	private activePopover: HTMLElement | null = null;
 	private cleanupPopoverListeners: (() => void) | null = null;
 	private unregisterSettingsHook: (() => void) | null = null;
-	private scrollObserver: ResizeObserver | null = null;
+	private scrollCleanup: (() => void) | null = null;
 
 	constructor(containerEl: HTMLElement, source: string, plugin: CalendarPlusPlugin) {
 		super(containerEl);
@@ -151,9 +151,9 @@ export class HeatmapRenderChild extends MarkdownRenderChild {
 			this.refreshTimer = null;
 		}
 		this.closePopover();
-		if (this.scrollObserver) {
-			this.scrollObserver.disconnect();
-			this.scrollObserver = null;
+		if (this.scrollCleanup) {
+			this.scrollCleanup();
+			this.scrollCleanup = null;
 		}
 		if (this.unregisterSettingsHook) {
 			this.unregisterSettingsHook();
@@ -260,9 +260,9 @@ export class HeatmapRenderChild extends MarkdownRenderChild {
 
 	private render(): void {
 		this.closePopover();
-		if (this.scrollObserver) {
-			this.scrollObserver.disconnect();
-			this.scrollObserver = null;
+		if (this.scrollCleanup) {
+			this.scrollCleanup();
+			this.scrollCleanup = null;
 		}
 		const root = this.containerEl;
 		root.empty();
@@ -283,13 +283,14 @@ export class HeatmapRenderChild extends MarkdownRenderChild {
 
 		const now = new Date();
 		const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
-		const isPhoneRolling = !fixedYear && Platform.isPhone;
+		const phoneMonths = this.plugin.settings.phoneMonths ?? 6;
+		const isPhoneLimited = !fixedYear && Platform.isPhone && phoneMonths < 12;
 		let rangeStart: Date;
 		if (fixedYear) {
 			rangeStart = new Date(fixedYear, 0, 1);
 		} else {
-			const startMoment = isPhoneRolling
-				? moment(today).subtract(3, "months").add(1, "day")
+			const startMoment = isPhoneLimited
+				? moment(today).subtract(phoneMonths, "months").add(1, "day")
 				: moment(today).subtract(1, "year").add(1, "day");
 			const rawStart = startMoment.toDate();
 			rangeStart = new Date(rawStart.getFullYear(), rawStart.getMonth(), rawStart.getDate());
@@ -459,8 +460,8 @@ export class HeatmapRenderChild extends MarkdownRenderChild {
 		const footer = wrapper.createDiv({ cls: "calp-hm-footer" });
 		const summaryText = fixedYear
 			? `${fixedYear} 年共新建 ${totalCount} 篇笔记`
-			: isPhoneRolling
-				? `最近三个月共新建 ${totalCount} 篇笔记`
+			: isPhoneLimited
+				? `最近 ${phoneMonths} 个月共新建 ${totalCount} 篇笔记`
 				: `过去一年共新建 ${totalCount} 篇笔记`;
 		footer.createSpan({ cls: "calp-hm-summary", text: summaryText });
 
@@ -471,27 +472,70 @@ export class HeatmapRenderChild extends MarkdownRenderChild {
 		}
 		legend.createSpan({ cls: "calp-hm-legend-label", text: "多" });
 
-		// Auto-scroll to the rightmost (most recent) weeks once layout completes
-		const scrollToEnd = () => {
-			if (scroll.isConnected && scroll.scrollWidth > scroll.clientWidth) {
-				scroll.scrollLeft = scroll.scrollWidth;
+		// Auto-scroll to the rightmost (most recent) weeks reliably across desktop & mobile WebViews
+		let userInteracted = false;
+		const markInteracted = () => {
+			userInteracted = true;
+			if (this.scrollCleanup) {
+				this.scrollCleanup();
+				this.scrollCleanup = null;
 			}
 		};
+		scroll.addEventListener("touchstart", markInteracted, { passive: true, once: true });
+		scroll.addEventListener("pointerdown", markInteracted, { passive: true, once: true });
+		scroll.addEventListener("wheel", markInteracted, { passive: true, once: true });
+
+		const scrollToEnd = () => {
+			if (userInteracted || !scroll.isConnected || scroll.clientWidth === 0) {
+				return;
+			}
+			const maxLeft = scroll.scrollWidth - scroll.clientWidth;
+			if (maxLeft > 0) {
+				scroll.scrollLeft = maxLeft;
+			}
+		};
+
 		scrollToEnd();
-		window.requestAnimationFrame(scrollToEnd);
-		if (typeof ResizeObserver !== "undefined") {
-			const observer = new ResizeObserver(() => {
-				if (!scroll.isConnected || scroll.clientWidth === 0) {
-					return;
-				}
+		const rafIds: number[] = [];
+		const timerIds: number[] = [];
+		rafIds.push(
+			window.requestAnimationFrame(() => {
 				scrollToEnd();
-				observer.disconnect();
-				if (this.scrollObserver === observer) {
-					this.scrollObserver = null;
-				}
+				rafIds.push(window.requestAnimationFrame(scrollToEnd));
+			})
+		);
+		for (const delay of [60, 180, 400]) {
+			timerIds.push(window.setTimeout(scrollToEnd, delay));
+		}
+
+		let observer: ResizeObserver | null = null;
+		if (typeof ResizeObserver !== "undefined") {
+			observer = new ResizeObserver(() => {
+				scrollToEnd();
 			});
 			observer.observe(scroll);
-			this.scrollObserver = observer;
+			observer.observe(board);
+			timerIds.push(
+				window.setTimeout(() => {
+					if (observer) {
+						observer.disconnect();
+						observer = null;
+					}
+				}, 1200)
+			);
 		}
+
+		this.scrollCleanup = () => {
+			if (observer) {
+				observer.disconnect();
+				observer = null;
+			}
+			for (const id of rafIds) {
+				window.cancelAnimationFrame(id);
+			}
+			for (const id of timerIds) {
+				window.clearTimeout(id);
+			}
+		};
 	}
 }
