@@ -126,6 +126,7 @@ export class HeatmapRenderChild extends MarkdownRenderChild {
 	private activePopover: HTMLElement | null = null;
 	private cleanupPopoverListeners: (() => void) | null = null;
 	private unregisterSettingsHook: (() => void) | null = null;
+	private scrollObserver: ResizeObserver | null = null;
 
 	constructor(containerEl: HTMLElement, source: string, plugin: CalendarPlusPlugin) {
 		super(containerEl);
@@ -150,6 +151,10 @@ export class HeatmapRenderChild extends MarkdownRenderChild {
 			this.refreshTimer = null;
 		}
 		this.closePopover();
+		if (this.scrollObserver) {
+			this.scrollObserver.disconnect();
+			this.scrollObserver = null;
+		}
 		if (this.unregisterSettingsHook) {
 			this.unregisterSettingsHook();
 			this.unregisterSettingsHook = null;
@@ -232,7 +237,13 @@ export class HeatmapRenderChild extends MarkdownRenderChild {
 				this.closePopover();
 			}
 		};
-		const onScroll = () => this.closePopover();
+		const onScroll = (event: Event) => {
+			const target = event.target as Node | null;
+			if (target && popover.contains(target)) {
+				return;
+			}
+			this.closePopover();
+		};
 
 		window.setTimeout(() => {
 			document.addEventListener("mousedown", onOutsideClick);
@@ -249,6 +260,10 @@ export class HeatmapRenderChild extends MarkdownRenderChild {
 
 	private render(): void {
 		this.closePopover();
+		if (this.scrollObserver) {
+			this.scrollObserver.disconnect();
+			this.scrollObserver = null;
+		}
 		const root = this.containerEl;
 		root.empty();
 
@@ -414,5 +429,28 @@ export class HeatmapRenderChild extends MarkdownRenderChild {
 			legend.createSpan({ cls: `calp-hm-cell calp-hm-l${lvl}` });
 		}
 		legend.createSpan({ cls: "calp-hm-legend-label", text: "多" });
+
+		// Auto-scroll to the rightmost (most recent) weeks once layout completes
+		const scrollToEnd = () => {
+			if (scroll.isConnected && scroll.scrollWidth > scroll.clientWidth) {
+				scroll.scrollLeft = scroll.scrollWidth;
+			}
+		};
+		scrollToEnd();
+		window.requestAnimationFrame(scrollToEnd);
+		if (typeof ResizeObserver !== "undefined") {
+			const observer = new ResizeObserver(() => {
+				if (!scroll.isConnected || scroll.clientWidth === 0) {
+					return;
+				}
+				scrollToEnd();
+				observer.disconnect();
+				if (this.scrollObserver === observer) {
+					this.scrollObserver = null;
+				}
+			});
+			observer.observe(scroll);
+			this.scrollObserver = observer;
+		}
 	}
 }
