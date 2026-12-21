@@ -15,7 +15,7 @@
 		"chinese"
 	],
 	"author": "Yingyue42",
-	"license": "MIT",
+	"license": "AGPL-3.0-only",
 	"devDependencies": {
 		"@types/node": "^22.0.0",
 		"esbuild": "^0.25.0",

@@ -69,4 +69,6 @@ git push --follow-tags
 
 ## 开源协议
 
-[MIT](LICENSE)
+[AGPL-3.0-only](LICENSE)
+
+Copyright (c) 2026 Yingyue42
